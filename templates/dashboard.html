@@ -1,0 +1,934 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Intelligent Traffic & Junction Dashboard</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #050d18;
+      --panel: rgba(15, 27, 45, 0.92);
+      --panel-2: #091322;
+      --border: #24364f;
+      --muted: #94a3b8;
+      --text: #f8fafc;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --red: #ef4444;
+      --amber: #f59e0b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 15% 0%, rgba(56, 189, 248, 0.14), transparent 40%),
+        radial-gradient(circle at 85% 0%, rgba(34, 197, 94, 0.10), transparent 40%),
+        var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+    header {
+      padding: 18px 26px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      background: rgba(7, 15, 28, 0.85);
+      backdrop-filter: blur(8px);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    h1 { margin: 0; font-size: clamp(19px, 2.5vw, 26px); letter-spacing: -0.01em; }
+    .sub { color: var(--muted); font-size: 12px; margin-top: 2px; }
+    .header-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .pill {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      color: #cbd5e1;
+    }
+    .badge {
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .online { background: rgba(20, 83, 45, 0.85); color: #86efac; border: 1px solid #22c55e55; }
+    .error { background: rgba(127, 29, 29, 0.85); color: #fecaca; border: 1px solid #ef444455; }
+    .starting { background: rgba(120, 53, 15, 0.85); color: #fde68a; border: 1px solid #f59e0b55; }
+
+    main {
+      max-width: 1520px;
+      margin: auto;
+      padding: 22px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.45fr) minmax(360px, 1fr);
+      gap: 20px;
+    }
+    .col { display: flex; flex-direction: column; gap: 20px; }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.28);
+    }
+    .panel-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    h2 { margin: 0; font-size: 16px; font-weight: 700; }
+
+    /* Camera & Stream Tabs */
+    .stream-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+    .tab-btn {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: #cbd5e1;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: #0284c7;
+      border-color: #38bdf8;
+      color: #fff;
+    }
+    .video-box {
+      position: relative;
+      background: #020617;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      min-height: 360px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .video-box img {
+      display: block;
+      width: 100%;
+      max-height: 480px;
+      object-fit: contain;
+    }
+    .camera-bar {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .class-breakdown {
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--muted);
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+    }
+
+    /* Junction Simulation */
+    .sim-wrapper {
+      display: grid;
+      grid-template-columns: minmax(250px, 320px) minmax(0, 1fr);
+      gap: 18px;
+      align-items: center;
+    }
+    .intersection {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      max-width: 310px;
+      margin: auto;
+      background: #0b1320;
+      border: 2px solid #293b55;
+      border-radius: 16px;
+      overflow: hidden;
+    }
+    .road-v {
+      position: absolute;
+      left: 34%;
+      width: 32%;
+      top: 0;
+      bottom: 0;
+      background: #182232;
+      border-left: 1px dashed #3b4f6b;
+      border-right: 1px dashed #3b4f6b;
+    }
+    .road-h {
+      position: absolute;
+      top: 34%;
+      height: 32%;
+      left: 0;
+      right: 0;
+      background: #182232;
+      border-top: 1px dashed #3b4f6b;
+      border-bottom: 1px dashed #3b4f6b;
+    }
+    .center-box {
+      position: absolute;
+      left: 34%;
+      top: 34%;
+      width: 32%;
+      height: 32%;
+      background: #1e293b;
+      border: 1px solid #475569;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 700;
+      color: #e2e8f0;
+      z-index: 2;
+      text-align: center;
+      padding: 4px;
+    }
+    .approach {
+      position: absolute;
+      z-index: 3;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(2, 6, 23, 0.88);
+      border: 1px solid #334155;
+      padding: 5px 8px;
+      border-radius: 9px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .approach-n { top: 8px; left: 50%; transform: translateX(-50%); }
+    .approach-s { bottom: 8px; left: 50%; transform: translateX(-50%); }
+    .approach-e { right: 8px; top: 50%; transform: translateY(-50%); flex-direction: column; }
+    .approach-w { left: 8px; top: 50%; transform: translateY(-50%); flex-direction: column; }
+
+    .lamp {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #334155;
+      border: 1px solid rgba(255,255,255,0.2);
+    }
+    .lamp.green { background: var(--green); box-shadow: 0 0 12px var(--green); }
+    .lamp.yellow { background: var(--amber); box-shadow: 0 0 12px var(--amber); }
+    .lamp.red { background: var(--red); box-shadow: 0 0 12px var(--red); }
+
+    .flow-badge {
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+    }
+    .flow-go { background: rgba(34, 197, 94, 0.2); color: #86efac; }
+    .flow-slow { background: rgba(245, 158, 11, 0.2); color: #fde68a; }
+    .flow-stop { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
+
+    .sim-details { display: flex; flex-direction: column; gap: 12px; }
+    .status-strip {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .mini-card {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .mini-card span { display: block; font-size: 11px; color: var(--muted); }
+    .mini-card strong { font-size: 14px; color: #f8fafc; word-break: break-word; }
+
+    .road-cards {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .road-card {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+    }
+
+    /* ThingSpeak Charts Grid */
+    .ts-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .link-btn {
+      text-decoration: none;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: #7dd3fc;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .link-btn:hover { border-color: #38bdf8; color: #fff; }
+    .charts-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      margin-top: 12px;
+    }
+    .chart-card {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+    }
+    .chart-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: #cbd5e1;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+    }
+    .chart-card iframe {
+      width: 100%;
+      height: 220px;
+      border: 0;
+      border-radius: 8px;
+      background: #020617;
+    }
+    .ts-notice {
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    /* Metrics & Controls */
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .metric {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .metric strong { display: block; font-size: 28px; color: var(--accent); line-height: 1.15; }
+    .metric span { color: var(--muted); font-size: 12px; }
+
+    .controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 10px; }
+    button.action-btn {
+      border: 0;
+      border-radius: 9px;
+      padding: 11px 12px;
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+      color: #fff;
+      background: #1d4ed8;
+    }
+    button.action-btn:hover { filter: brightness(1.15); }
+    button.dir-btn { background: #0369a1; }
+    button.manual { background: #b45309; }
+    button.emergency { background: #dc2626; }
+    button.clear { background: #15803d; }
+
+    #message { min-height: 20px; margin-top: 10px; color: #fbbf24; font-size: 12px; font-weight: 600; }
+    pre {
+      margin: 8px 0 0;
+      max-height: 185px;
+      overflow: auto;
+      color: #bae6fd;
+      background: #020617;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px;
+      font-size: 11px;
+    }
+    .settings label { display: block; color: #cbd5e1; font-size: 12px; margin-top: 10px; }
+    .settings input {
+      width: 100%;
+      margin-top: 5px;
+      padding: 9px 11px;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      background: #020617;
+      color: #f8fafc;
+      font-size: 13px;
+    }
+    .save-btn {
+      width: 100%;
+      margin-top: 14px;
+      border: 0;
+      border-radius: 9px;
+      padding: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      background: #0284c7;
+      color: #fff;
+    }
+    .save-btn:hover { filter: brightness(1.12); }
+
+    .ambulance-alert {
+      display: none;
+      margin-top: 12px;
+      padding: 11px;
+      border-radius: 10px;
+      background: rgba(127, 29, 29, 0.9);
+      border: 1px solid #ef4444;
+      color: #fecaca;
+      font-weight: 800;
+      text-align: center;
+      font-size: 13px;
+    }
+    .ambulance-alert.active { display: block; animation: pulse 1s infinite alternate; }
+    @keyframes pulse { to { box-shadow: 0 0 20px rgba(239, 68, 68, 0.7); } }
+
+    @media (max-width: 1050px) {
+      main { grid-template-columns: 1fr; }
+      .sim-wrapper { grid-template-columns: 1fr; }
+      .charts-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div>
+        <h1>Intelligent Traffic Management</h1>
+        <div class="sub">Live Junction Simulation &bull; Vehicle Counting &bull; ThingSpeak Channel 3594877</div>
+      </div>
+    </div>
+    <div class="header-meta">
+      <span id="esp-ip-pill" class="pill">ESP8266: 10.152.163.214</span>
+      <span id="cam-ip-pill" class="pill">CAM: http://10.152.163.47:81/stream</span>
+      <span id="ts-pill" class="pill">ThingSpeak #3594877: Checking...</span>
+      <span id="camera-badge" class="badge starting">Camera starting</span>
+    </div>
+  </header>
+
+  <main>
+    <div class="col">
+      <!-- ESP32-CAM & Annotated Detection Feed -->
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Camera Feed &amp; Vehicle Detection</h2>
+          <div class="stream-tabs">
+            <button id="tab-annotated" class="tab-btn active" onclick="switchView('annotated')">Annotated (/api/frame)</button>
+            <button id="tab-raw" class="tab-btn" onclick="switchView('raw')">Raw ESP32-CAM Stream</button>
+          </div>
+        </div>
+        <div class="video-box">
+          <img id="camera-frame" src="/api/frame" alt="ESP32-CAM traffic stream">
+        </div>
+        <div class="camera-bar">
+          <div>
+            <b style="font-size:13px">Stream Status</b>
+            <div id="camera-error" style="color:#94a3b8;font-size:12px;margin-top:2px">Waiting for camera...</div>
+          </div>
+          <div style="text-align:right">
+            <span style="font-size:11px;color:#94a3b8;display:block">CAMERA VEHICLES</span>
+            <span id="vehicle-total" style="font-size:28px;font-weight:800;color:#38bdf8">0</span>
+          </div>
+        </div>
+        <div id="class-breakdown" class="class-breakdown">Vehicle classes: None</div>
+      </section>
+
+      <!-- Live Junction Simulation from Current Signal Status -->
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Junction Simulation (Current Signal Status)</h2>
+          <span id="sim-source-pill" class="pill">Source: Syncing...</span>
+        </div>
+        <div class="sim-wrapper">
+          <div class="intersection">
+            <div class="road-v"></div>
+            <div class="road-h"></div>
+            <div class="center-box">
+              <div id="sim-phase-lbl">PHASE A</div>
+              <div id="sim-state-lbl" style="color:#38bdf8">GREEN</div>
+              <div id="sim-rem-lbl" style="color:#cbd5e1">0s</div>
+            </div>
+
+            <div class="approach approach-n">
+              <span>N (R1)</span>
+              <span id="sim-lamp-R1" class="lamp red"></span>
+              <span id="sim-flow-R1" class="flow-badge flow-stop">STOP</span>
+            </div>
+            <div class="approach approach-e">
+              <span>E (R2)</span>
+              <span id="sim-lamp-R2" class="lamp red"></span>
+              <span id="sim-flow-R2" class="flow-badge flow-stop">STOP</span>
+            </div>
+            <div class="approach approach-s">
+              <span>S (R3)</span>
+              <span id="sim-lamp-R3" class="lamp red"></span>
+              <span id="sim-flow-R3" class="flow-badge flow-stop">STOP</span>
+            </div>
+            <div class="approach approach-w">
+              <span>W (R4)</span>
+              <span id="sim-lamp-R4" class="lamp red"></span>
+              <span id="sim-flow-R4" class="flow-badge flow-stop">STOP</span>
+            </div>
+          </div>
+
+          <div class="sim-details">
+            <div class="status-strip">
+              <div class="mini-card"><span>Mode</span><strong id="junction-mode">UNKNOWN</strong></div>
+              <div class="mini-card"><span>Phase / State</span><strong id="junction-phase-state">UNKNOWN</strong></div>
+              <div class="mini-card"><span>Remaining Time</span><strong id="junction-remaining">0s</strong></div>
+              <div class="mini-card"><span>Failsafe</span><strong id="junction-failsafe">NO</strong></div>
+            </div>
+
+            <div class="road-cards">
+              <div class="road-card"><span><strong>R1 North</strong></span><span id="txt-R1" class="flow-badge flow-stop">RED</span></div>
+              <div class="road-card"><span><strong>R2 East</strong></span><span id="txt-R2" class="flow-badge flow-stop">RED</span></div>
+              <div class="road-card"><span><strong>R3 South</strong></span><span id="txt-R3" class="flow-badge flow-stop">RED</span></div>
+              <div class="road-card"><span><strong>R4 West</strong></span><span id="txt-R4" class="flow-badge flow-stop">RED</span></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ThingSpeak Channel 3594877 Upload Status & Embedded Field Charts -->
+      <section class="panel">
+        <div class="panel-head">
+          <h2>ThingSpeak Telemetry (Channel <span id="ts-channel-id">3594877</span>)</h2>
+          <div class="ts-actions">
+            <button id="toggle-charts-btn" class="tab-btn active" onclick="toggleCharts()">Hide Charts</button>
+            <button class="tab-btn" onclick="reloadCharts()">Reload Charts</button>
+            <a id="ts-channel-link" class="link-btn" href="https://thingspeak.com/channels/3594877" target="_blank" rel="noopener">Open Channel</a>
+          </div>
+        </div>
+
+        <div class="status-strip">
+          <div class="mini-card"><span>Upload Status</span><strong id="ts-status-text">Waiting...</strong></div>
+          <div class="mini-card"><span>Last Entry ID</span><strong id="ts-entry-id">-</strong></div>
+          <div class="mini-card"><span>Last Upload (UTC)</span><strong id="ts-last-upload">Never</strong></div>
+          <div class="mini-card"><span>Last Error</span><strong id="ts-error-text">None</strong></div>
+        </div>
+
+        <div id="ts-charts-container">
+          <div class="charts-grid" id="ts-charts-grid">
+            <div class="chart-card">
+              <div class="chart-title"><span>Field 1: Camera Vehicles</span><span>#3594877</span></div>
+              <iframe data-field="1" title="ThingSpeak Field 1"></iframe>
+            </div>
+            <div class="chart-card">
+              <div class="chart-title"><span>Field 2: ESP8266 IR Total</span><span>#3594877</span></div>
+              <iframe data-field="2" title="ThingSpeak Field 2"></iframe>
+            </div>
+            <div class="chart-card">
+              <div class="chart-title"><span>Field 3: North IR Count</span><span>#3594877</span></div>
+              <iframe data-field="3" title="ThingSpeak Field 3"></iframe>
+            </div>
+            <div class="chart-card">
+              <div class="chart-title"><span>Field 4: South IR Count</span><span>#3594877</span></div>
+              <iframe data-field="4" title="ThingSpeak Field 4"></iframe>
+            </div>
+            <div class="chart-card">
+              <div class="chart-title"><span>Field 5: Ambulance Count</span><span>#3594877</span></div>
+              <iframe data-field="5" title="ThingSpeak Field 5"></iframe>
+            </div>
+            <div class="chart-card">
+              <div class="chart-title"><span>Field 6: Ambulance Active (1/0)</span><span>#3594877</span></div>
+              <iframe data-field="6" title="ThingSpeak Field 6"></iframe>
+            </div>
+          </div>
+          <div class="ts-notice">
+            If charts do not appear inside the frame, ensure Channel <strong>3594877</strong> is set to <strong>Public</strong> in ThingSpeak Channel Sharing settings.
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <aside class="col">
+      <!-- Vehicle Counts & Ambulance Alert -->
+      <section class="panel">
+        <h2>Vehicle Counts &amp; Alerts</h2>
+        <div class="grid">
+          <div class="metric"><strong id="camera-total">0</strong><span>Camera vehicles</span></div>
+          <div class="metric"><strong id="ir-total">0</strong><span>ESP8266 IR total</span></div>
+          <div class="metric"><strong id="north-count">0</strong><span>North IR sensor</span></div>
+          <div class="metric"><strong id="south-count">0</strong><span>South IR sensor</span></div>
+        </div>
+        <div id="ambulance-alert" class="ambulance-alert">AMBULANCE DETECTED ON STREAM</div>
+        <div class="metric" style="margin-top:12px">
+          <strong id="ambulance-count">0</strong>
+          <span>Ambulance detections (<b id="ambulance-confidence">0%</b>)</span>
+        </div>
+      </section>
+
+      <!-- Signal & Direction Commands -->
+      <section class="panel">
+        <h2>Signal &amp; Direction Control</h2>
+        <div class="controls">
+          <button class="action-btn dir-btn" onclick="sendCommand('NORTH')">DIR: NORTH GREEN</button>
+          <button class="action-btn dir-btn" onclick="sendCommand('SOUTH')">DIR: SOUTH GREEN</button>
+          <button class="action-btn dir-btn" onclick="sendCommand('EAST')">DIR: EAST GREEN</button>
+          <button class="action-btn dir-btn" onclick="sendCommand('WEST')">DIR: WEST GREEN</button>
+          <button class="action-btn" onclick="sendCommand('SET_MODE AUTO')">AUTO MODE</button>
+          <button class="action-btn manual" onclick="sendCommand('SET_GREEN PHASE_A 15')">PHASE A 15s</button>
+          <button class="action-btn manual" onclick="sendCommand('SET_GREEN PHASE_B 15')">PHASE B 15s</button>
+          <button class="action-btn emergency" onclick="sendCommand('EMERGENCY R1')">EMERGENCY R1</button>
+          <button class="action-btn clear" style="grid-column: span 2" onclick="sendCommand('CLEAR_EMERGENCY')">CLEAR EMERGENCY</button>
+        </div>
+        <div id="message"></div>
+      </section>
+
+      <!-- Editable Camera & ESP8266 Links -->
+      <section class="panel settings">
+        <h2>Editable IP &amp; Device Links</h2>
+        <label>Camera source (stream URL or webcam index)
+          <input id="camera_source" type="text" placeholder="http://10.152.163.47:81/stream">
+        </label>
+        <label>ESP32-CAM stream URL
+          <input id="esp32_stream" type="url" placeholder="http://10.152.163.47:81/stream">
+        </label>
+        <label>ESP32-CAM status URL
+          <input id="esp32_status" type="url" placeholder="http://10.152.163.47/status">
+        </label>
+        <label>ESP8266 status URL
+          <input id="esp8266_status" type="url" placeholder="http://10.152.163.214/status">
+        </label>
+        <label>ESP8266 command URL
+          <input id="esp8266_command" type="url" placeholder="http://10.152.163.214/cmd">
+        </label>
+        <button class="save-btn" onclick="saveSettings()">SAVE DEVICE LINKS</button>
+      </section>
+
+      <!-- Raw ESP8266 & ESP32 Telemetry -->
+      <section class="panel">
+        <h2>ESP8266 &amp; ESP32 Telemetry</h2>
+        <div style="font-size:12px;color:#cbd5e1;font-weight:700">ESP8266 Status (/api/esp8266/status)</div>
+        <pre id="device-status">Waiting for ESP8266...</pre>
+        <div style="font-size:12px;color:#cbd5e1;font-weight:700;margin-top:12px">ESP32-CAM Gateway (/api/esp32/status)</div>
+        <pre id="esp32-status">Waiting for ESP32-CAM...</pre>
+      </section>
+    </aside>
+  </main>
+
+  <script>
+    let viewMode = 'annotated';
+    let currentStreamUrl = 'http://10.152.163.47:81/stream';
+    let currentChannelId = '3594877';
+    let chartsVisible = true;
+
+    const setText = (id, value) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = value;
+    };
+
+    function buildChartUrl(channelId, fieldNum) {
+      return `https://thingspeak.com/channels/${encodeURIComponent(channelId)}/charts/${fieldNum}?bgcolor=%23091322&color=%2338bdf8&dynamic=true&results=30&type=line&title=Field+${fieldNum}`;
+    }
+
+    function loadThingSpeakCharts(channelId) {
+      const ch = String(channelId || '3594877').trim() || '3594877';
+      currentChannelId = ch;
+      setText('ts-channel-id', ch);
+      const link = document.getElementById('ts-channel-link');
+      if (link) link.href = `https://thingspeak.com/channels/${encodeURIComponent(ch)}`;
+
+      const frames = document.querySelectorAll('#ts-charts-grid iframe[data-field]');
+      frames.forEach((frame) => {
+        const fieldNum = frame.getAttribute('data-field');
+        frame.src = buildChartUrl(ch, fieldNum);
+      });
+    }
+
+    function toggleCharts() {
+      chartsVisible = !chartsVisible;
+      const container = document.getElementById('ts-charts-container');
+      const btn = document.getElementById('toggle-charts-btn');
+      container.style.display = chartsVisible ? 'block' : 'none';
+      btn.textContent = chartsVisible ? 'Hide Charts' : 'Show Charts';
+      btn.classList.toggle('active', chartsVisible);
+      if (chartsVisible) {
+        loadThingSpeakCharts(currentChannelId);
+      }
+    }
+
+    function reloadCharts() {
+      if (!chartsVisible) {
+        toggleCharts();
+        return;
+      }
+      loadThingSpeakCharts(currentChannelId);
+    }
+
+    function renderThingSpeak(ts) {
+      if (!ts) return;
+      const ch = ts.channel_id || currentChannelId;
+      if (ch && String(ch) !== String(currentChannelId)) {
+        loadThingSpeakCharts(ch);
+      }
+
+      const enabled = Boolean(ts.enabled);
+      const entryId = ts.last_entry_id;
+      const lastUpload = ts.last_upload_at;
+      const err = ts.error;
+
+      setText('ts-entry-id', entryId ? '#' + entryId : '-');
+      setText('ts-last-upload', lastUpload ? lastUpload.replace('T', ' ').slice(0, 19) + ' UTC' : 'Never');
+      setText('ts-error-text', err || 'None');
+
+      let statusLabel = 'Disabled';
+      if (enabled) {
+        if (err) statusLabel = 'Error';
+        else if (entryId) statusLabel = 'Uploading';
+        else statusLabel = 'Waiting (16s)';
+      }
+      setText('ts-status-text', statusLabel);
+      setText('ts-pill', `ThingSpeak #${ch}: ${statusLabel}`);
+    }
+
+    function switchView(mode) {
+      viewMode = mode;
+      document.getElementById('tab-annotated').classList.toggle('active', mode === 'annotated');
+      document.getElementById('tab-raw').classList.toggle('active', mode === 'raw');
+      updateCameraImage();
+    }
+
+    function updateCameraImage() {
+      const img = document.getElementById('camera-frame');
+      if (viewMode === 'raw') {
+        const rawUrl = currentStreamUrl || 'http://10.152.163.47:81/stream';
+        if (img.getAttribute('data-raw-url') !== rawUrl) {
+          img.setAttribute('data-raw-url', rawUrl);
+          img.src = rawUrl + (rawUrl.includes('?') ? '&' : '?') + 't=' + Date.now();
+        }
+      } else {
+        img.removeAttribute('data-raw-url');
+        img.src = '/api/frame?t=' + Date.now();
+      }
+    }
+
+    function codeToColor(code) {
+      const c = String(code || 'R').toUpperCase();
+      if (c === 'G' || c === 'GREEN') return 'green';
+      if (c === 'Y' || c === 'YELLOW') return 'yellow';
+      return 'red';
+    }
+
+    function renderJunction(junction, sourceLabel) {
+      if (!junction) return;
+      if (sourceLabel) setText('sim-source-pill', 'Source: ' + sourceLabel);
+
+      const phase = junction.phase || 'UNKNOWN';
+      const state = junction.state || 'UNKNOWN';
+      const mode = junction.mode || 'UNKNOWN';
+      const seconds = Math.max(0, Math.round((junction.remaining_ms || 0) / 1000));
+      const failsafe = junction.failsafe ? 'YES' : 'NO';
+
+      setText('junction-mode', mode);
+      setText('junction-phase-state', phase + ' / ' + state);
+      setText('junction-remaining', seconds + 's');
+      setText('junction-failsafe', failsafe);
+
+      setText('sim-phase-lbl', 'PHASE ' + phase);
+      setText('sim-state-lbl', state);
+      setText('sim-rem-lbl', seconds + 's');
+
+      const lights = junction.lights || {};
+      for (const road of ['R1', 'R2', 'R3', 'R4']) {
+        const color = codeToColor(lights[road]);
+        const lamp = document.getElementById('sim-lamp-' + road);
+        const badge = document.getElementById('txt-' + road);
+        const flow = document.getElementById('sim-flow-' + road);
+
+        lamp.className = 'lamp ' + color;
+        if (color === 'green') {
+          badge.className = 'flow-badge flow-go';
+          badge.textContent = 'GREEN';
+          flow.className = 'flow-badge flow-go';
+          flow.textContent = 'GO';
+        } else if (color === 'yellow') {
+          badge.className = 'flow-badge flow-slow';
+          badge.textContent = 'YELLOW';
+          flow.className = 'flow-badge flow-slow';
+          flow.textContent = 'SLOW';
+        } else {
+          badge.className = 'flow-badge flow-stop';
+          badge.textContent = 'RED';
+          flow.className = 'flow-badge flow-stop';
+          flow.textContent = 'STOP';
+        }
+      }
+    }
+
+    function renderClassCounts(classCounts) {
+      if (!classCounts || typeof classCounts !== 'object') {
+        setText('class-breakdown', 'Vehicle classes: None');
+        return;
+      }
+      const entries = Object.entries(classCounts).filter(([, v]) => Number(v) > 0);
+      if (entries.length === 0) {
+        setText('class-breakdown', 'Vehicle classes: None');
+        return;
+      }
+      setText('class-breakdown', 'Vehicle classes: ' + entries.map(([k, v]) => `${k}: ${v}`).join('  •  '));
+    }
+
+    async function refreshStatus() {
+      try {
+        const response = await fetch('/api/status');
+        const data = await response.json();
+
+        const camTotal = data.vehicle?.total ?? 0;
+        const irTotal = data.ir?.total ?? 0;
+        const northIr = data.ir?.north ?? 0;
+        const southIr = data.ir?.south ?? 0;
+
+        setText('camera-total', camTotal);
+        setText('vehicle-total', camTotal);
+        setText('ir-total', irTotal);
+        setText('north-count', northIr);
+        setText('south-count', southIr);
+        renderClassCounts(data.vehicle?.class_counts);
+
+        const amb = data.ambulance || {};
+        setText('ambulance-count', amb.count ?? 0);
+        setText('ambulance-confidence', Math.round((amb.confidence ?? 0) * 100) + '%');
+        document.getElementById('ambulance-alert').classList.toggle('active', Boolean(amb.detected));
+
+        if (data.junction && data.junction.phase && data.junction.phase !== 'UNKNOWN') {
+          renderJunction(data.junction, 'Flask / ESP32 Junction');
+        }
+
+        renderThingSpeak(data.thingspeak);
+
+        const cam = data.camera || {};
+        const badge = document.getElementById('camera-badge');
+        badge.textContent = cam.status || 'starting';
+        badge.className = 'badge ' + (
+          cam.status === 'online' ? 'online' :
+          cam.status === 'error' ? 'error' : 'starting'
+        );
+        setText('camera-error', cam.error || ('Last frame: ' + (cam.last_frame_at || 'none')));
+
+        if (viewMode === 'annotated') {
+          updateCameraImage();
+        }
+      } catch (error) {
+        setText('camera-error', error.message);
+      }
+    }
+
+    async function refreshDevices() {
+      try {
+        const res8266 = await fetch('/api/esp8266/status');
+        const data8266 = await res8266.json();
+        document.getElementById('device-status').textContent = JSON.stringify(data8266, null, 2);
+
+        if (data8266 && data8266.ip) {
+          setText('esp-ip-pill', 'ESP8266: ' + data8266.ip);
+        }
+        if (data8266 && data8266.ir) {
+          setText('ir-total', data8266.ir.total ?? 0);
+          setText('north-count', data8266.ir.north ?? 0);
+          setText('south-count', data8266.ir.south ?? 0);
+        }
+        if (data8266 && data8266.arduino && data8266.arduino.lights) {
+          renderJunction(data8266.arduino, 'ESP8266 -> Arduino Uno');
+        }
+      } catch (error) {
+        document.getElementById('device-status').textContent = error.message;
+      }
+
+      try {
+        const res32 = await fetch('/api/esp32/status');
+        const data32 = await res32.json();
+        document.getElementById('esp32-status').textContent = JSON.stringify(data32, null, 2);
+      } catch (error) {
+        document.getElementById('esp32-status').textContent = error.message;
+      }
+    }
+
+    async function loadSettings() {
+      try {
+        const response = await fetch('/api/settings');
+        const data = await response.json();
+        for (const name of ['camera_source', 'esp32_stream', 'esp32_status', 'esp8266_status', 'esp8266_command']) {
+          if (document.getElementById(name)) {
+            document.getElementById(name).value = data[name] || '';
+          }
+        }
+        currentStreamUrl = data.esp32_stream || data.camera_source || 'http://10.152.163.47:81/stream';
+        setText('cam-ip-pill', 'CAM: ' + currentStreamUrl);
+        if (data.esp8266_status) {
+          setText('esp-ip-pill', 'ESP8266: ' + data.esp8266_status.replace(/^https?:\/\//, '').split('/')[0]);
+        }
+      } catch (error) {
+        setText('message', error.message);
+      }
+    }
+
+    async function saveSettings() {
+      const payload = {};
+      for (const name of ['camera_source', 'esp32_stream', 'esp32_status', 'esp8266_status', 'esp8266_command']) {
+        payload[name] = document.getElementById(name).value.trim();
+      }
+      try {
+        const response = await fetch('/api/settings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Settings failed');
+        currentStreamUrl = payload.esp32_stream || payload.camera_source || currentStreamUrl;
+        setText('cam-ip-pill', 'CAM: ' + currentStreamUrl);
+        if (payload.esp8266_status) {
+          setText('esp-ip-pill', 'ESP8266: ' + payload.esp8266_status.replace(/^https?:\/\//, '').split('/')[0]);
+        }
+        setText('message', 'Device links saved');
+        if (viewMode === 'raw') {
+          document.getElementById('camera-frame').removeAttribute('data-raw-url');
+          updateCameraImage();
+        }
+        refreshDevices();
+      } catch (error) {
+        setText('message', error.message);
+      }
+    }
+
+    async function sendCommand(command) {
+      setText('message', 'Sending: ' + command);
+      try {
+        const response = await fetch('/api/control', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ command })
+        });
+        const data = await response.json();
+        setText('message', response.ok ? 'Command accepted: ' + command : (data.error || 'Command failed'));
+        setTimeout(refreshDevices, 350);
+      } catch (error) {
+        setText('message', error.message);
+      }
+    }
+
+    loadThingSpeakCharts(currentChannelId);
+    loadSettings().then(() => {
+      refreshStatus();
+      refreshDevices();
+    });
+    setInterval(refreshStatus, 1000);
+    setInterval(refreshDevices, 2000);
+  </script>
+</body>
+</html>
