@@ -1,4 +1,5 @@
 venv/
+.venv/
 __pycache__/
 *.py[cod]
 .env
@@ -7,4 +8,5 @@ __pycache__/
 *.pth
 *.onnx
 firmware/**/secrets.h
+config.env
 *.log

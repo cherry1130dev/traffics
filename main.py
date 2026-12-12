@@ -13,6 +13,27 @@ from flask import Flask, Response, jsonify, render_template, request
 from ultralytics import YOLO
 
 
+PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
+
+
+def load_config_env():
+    path = os.path.join(PROJECT_ROOT, "config.env")
+    if not os.path.isfile(path):
+        return
+    with open(path, encoding="utf-8") as config_file:
+        for raw_line in config_file:
+            line = raw_line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, value = line.split("=", 1)
+            key = key.strip()
+            value = value.strip().strip("\"").strip("'")
+            if key:
+                os.environ.setdefault(key, value)
+
+
+load_config_env()
+
 DEFAULT_DEVICE_URLS = {
     "camera_source": os.getenv(
         "CAMERA_SOURCE", "http://10.152.163.47:81/stream"

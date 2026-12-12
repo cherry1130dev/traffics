@@ -1,0 +1,11 @@
+@echo off
+setlocal
+cd /d "%~dp0"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0run.ps1"
+if errorlevel 1 (
+  echo.
+  echo Dashboard failed to start. Run install.bat first.
+  pause
+  exit /b 1
+)
+exit /b 0
